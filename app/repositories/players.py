@@ -19,3 +19,9 @@ def get_player(db: Session, player_id: int) -> Player | None:
 def get_player_by_username(db: Session, username: str) -> Player | None:
     stmt = select(Player).where(Player.username == username)
     return db.scalar(stmt)
+
+
+
+def list_players(db: Session) -> list[Player]:
+    stmt = select(Player).order_by(Player.username.asc())
+    return list(db.scalars(stmt).all())

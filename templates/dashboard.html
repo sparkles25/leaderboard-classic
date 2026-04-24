@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Leaderboard Classic</title>
+    <style>
+      :root {
+        --bg: #f6f1e8;
+        --surface: rgba(255, 255, 255, 0.78);
+        --surface-strong: #fffdf9;
+        --text: #1b1a17;
+        --muted: #6b645d;
+        --accent: #b44f2f;
+        --accent-soft: #f4d4c6;
+        --border: rgba(27, 26, 23, 0.1);
+        --shadow: 0 24px 60px rgba(93, 61, 37, 0.14);
+      }
+
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: Georgia, "Times New Roman", serif;
+        color: var(--text);
+        background:
+          radial-gradient(circle at top left, rgba(180, 79, 47, 0.16), transparent 28%),
+          radial-gradient(circle at bottom right, rgba(132, 109, 71, 0.16), transparent 25%),
+          linear-gradient(180deg, #f9f3ea 0%, var(--bg) 100%);
+      }
+
+      .shell {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 40px 20px 56px;
+      }
+
+      .hero {
+        display: grid;
+        gap: 18px;
+        margin-bottom: 28px;
+      }
+
+      .eyebrow {
+        font-family: "Courier New", monospace;
+        font-size: 12px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(2.5rem, 7vw, 4.75rem);
+        line-height: 0.95;
+      }
+
+      .subcopy {
+        max-width: 700px;
+        color: var(--muted);
+        font-size: 1.05rem;
+        line-height: 1.6;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.9fr);
+        gap: 22px;
+      }
+
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 28px;
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(14px);
+        padding: 24px;
+      }
+
+      .panel h2 {
+        margin: 0 0 8px;
+        font-size: 1.4rem;
+      }
+
+      .muted {
+        color: var(--muted);
+      }
+
+      .scoreboard {
+        display: grid;
+        gap: 12px;
+        margin-top: 18px;
+      }
+
+      .score-row {
+        display: grid;
+        grid-template-columns: 52px 1fr auto;
+        gap: 14px;
+        align-items: center;
+        padding: 16px 18px;
+        border-radius: 18px;
+        background: var(--surface-strong);
+        border: 1px solid rgba(180, 79, 47, 0.08);
+      }
+
+      .rank {
+        width: 40px;
+        height: 40px;
+        display: grid;
+        place-items: center;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      .name {
+        font-size: 1.1rem;
+        font-weight: 700;
+      }
+
+      .score {
+        font-family: "Courier New", monospace;
+        font-size: 1rem;
+      }
+
+      form {
+        display: grid;
+        gap: 14px;
+        margin-top: 18px;
+      }
+
+      label {
+        display: grid;
+        gap: 7px;
+        font-size: 0.95rem;
+      }
+
+      input, select, button {
+        width: 100%;
+        border-radius: 14px;
+        border: 1px solid var(--border);
+        padding: 12px 14px;
+        font: inherit;
+        background: #fff;
+      }
+
+      button {
+        cursor: pointer;
+        border: none;
+        background: var(--accent);
+        color: white;
+        font-weight: 700;
+      }
+
+      .status {
+        min-height: 24px;
+        font-size: 0.95rem;
+      }
+
+      .empty {
+        padding: 26px 18px;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.6);
+        color: var(--muted);
+        text-align: center;
+      }
+
+      @media (max-width: 860px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <section class="hero">
+        <div class="eyebrow">Leaderboard Classic</div>
+        <h1>Track scores without leaving the app.</h1>
+        <div class="subcopy">
+          This page is a thin UI over your existing FastAPI routes. Submit scores,
+          refresh rankings, and sanity-check the stack without a separate frontend project.
+        </div>
+      </section>
+
+      <section class="grid">
+        <article class="panel">
+          <h2>Global leaderboard</h2>
+          <div class="muted">Pulled from <code>GET /leaderboard</code>.</div>
+          <div id="leaderboard" class="scoreboard"></div>
+        </article>
+
+        <aside class="panel">
+          <h2>Submit score</h2>
+          <div class="muted">Posts to <code>POST /scores</code> using seeded or newly added players.</div>
+          <form id="score-form">
+            <label>
+              Player
+              <select id="player-select" required></select>
+            </label>
+            <label>
+              Score value
+              <input id="score-value" type="number" min="0" value="100" required />
+            </label>
+            <button type="submit">Submit score</button>
+          </form>
+          <p id="status" class="status muted"></p>
+        </aside>
+      </section>
+    </main>
+
+    <script>
+      const leaderboardEl = document.getElementById("leaderboard");
+      const playerSelectEl = document.getElementById("player-select");
+      const scoreFormEl = document.getElementById("score-form");
+      const scoreValueEl = document.getElementById("score-value");
+      const statusEl = document.getElementById("status");
+
+      function setStatus(message, isError = false) {
+        statusEl.textContent = message;
+        statusEl.style.color = isError ? "#8f2d17" : "#6b645d";
+      }
+
+      function renderLeaderboard(entries) {
+        if (!entries.length) {
+          leaderboardEl.innerHTML = '<div class="empty">No scores yet. Submit one to kick things off.</div>';
+          return;
+        }
+
+        leaderboardEl.innerHTML = entries.map((entry) => `
+          <div class="score-row">
+            <div class="rank">#${entry.rank}</div>
+            <div>
+              <div class="name">${entry.username}</div>
+              <div class="muted">Player ${entry.player_id}</div>
+            </div>
+            <div class="score">${entry.total_score} pts</div>
+          </div>
+        `).join("");
+      }
+
+      async function loadPlayers() {
+        const response = await fetch("/players");
+        const players = await response.json();
+        playerSelectEl.innerHTML = players.map((player) =>
+          `<option value="${player.id}">${player.username} (#${player.id})</option>`
+        ).join("");
+      }
+
+      async function loadLeaderboard() {
+        const response = await fetch("/leaderboard");
+        const data = await response.json();
+        renderLeaderboard(data.entries);
+      }
+
+      scoreFormEl.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        setStatus("Submitting score...");
+
+        const response = await fetch("/scores", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            player_id: Number(playerSelectEl.value),
+            value: Number(scoreValueEl.value),
+          }),
+        });
+
+        if (!response.ok) {
+          const errorBody = await response.json();
+          setStatus(errorBody.detail || "Unable to submit score.", true);
+          return;
+        }
+
+        setStatus("Score submitted.");
+        scoreValueEl.value = "100";
+        await loadLeaderboard();
+      });
+
+      Promise.all([loadPlayers(), loadLeaderboard()])
+        .then(() => setStatus("Ready."))
+        .catch(() => setStatus("Unable to load dashboard data.", true));
+    </script>
+  </body>
+</html>
